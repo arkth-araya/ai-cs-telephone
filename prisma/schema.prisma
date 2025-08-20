@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Question {
+  id          String   @id @default(cuid())
+  content     String
+  category    String?
+  embedding   String?  // JSONエンコードされたベクトル
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  answers     Answer[]
+  calls       Call[]   @relation("CallQuestion")
+  
+  @@map("questions")
+}
+
+model Answer {
+  id          String   @id @default(cuid())
+  content     String
+  questionId  String
+  isApproved  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  calls       Call[]   @relation("CallAnswer")
+  
+  @@map("answers")
+}
+
+model Call {
+  id              String     @id @default(cuid())
+  twilioCallSid   String?    @unique
+  customerPhone   String
+  status          CallStatus @default(INITIATED)
+  audioUrl        String?
+  transcript      String?
+  questionId      String?
+  answerId        String?
+  responseAudioUrl String?
+  duration        Int?       // 秒
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  
+  question        Question?  @relation("CallQuestion", fields: [questionId], references: [id])
+  answer          Answer?    @relation("CallAnswer", fields: [answerId], references: [id])
+  
+  @@map("calls")
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // ハッシュ化されたパスワード
+  name      String
+  role      AdminRole @default(OPERATOR)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("admins")
+}
+
+enum CallStatus {
+  INITIATED
+  IN_PROGRESS
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum AdminRole {
+  ADMIN
+  OPERATOR
+}
